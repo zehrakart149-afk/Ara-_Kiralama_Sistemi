@@ -1,0 +1,261 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Araç Kiralama Yönetim Sistemi</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial;background:#f1f4f9;color:#263449}
+header{background:#172b4d;color:white;padding:22px;font-size:22px;font-weight:bold}
+.layout{display:flex;min-height:90vh}
+nav{width:220px;background:#203858;padding:15px}
+nav button{display:block;width:100%;padding:14px;margin-bottom:9px;border:0;border-radius:7px;background:#304d70;color:white;text-align:left;cursor:pointer;font-size:15px}
+nav button:hover{background:#426995}
+main{padding:25px;flex:1;min-width:0}
+.card{background:white;padding:22px;border-radius:12px;margin-bottom:20px;box-shadow:0 3px 12px #0001}
+input,select{display:block;width:100%;padding:12px;margin:9px 0 17px;border:1px solid #ccd3df;border-radius:7px}
+.action{background:#1769aa;color:white;padding:12px 20px;border:0;border-radius:7px;cursor:pointer}
+table{width:100%;border-collapse:collapse}
+th,td{padding:11px;border-bottom:1px solid #ddd;text-align:left}
+th{background:#edf2f8}
+h1{margin-top:0}
+@media(max-width:650px){.layout{display:block}nav{width:100%;display:grid;grid-template-columns:1fr 1fr}main{padding:12px}}
+</style>
+</head>
+<body>
+<header>🚗 ARAÇ KİRALAMA YÖNETİM SİSTEMİ</header>
+<div class="layout">
+<nav>
+<button onclick="sayfa('Ana Sayfa')">🏠 Ana Sayfa</button>
+<button onclick="sayfa('Araçlar')">🚘 Araçlar</button>
+<button onclick="sayfa('Müşteriler')">👥 Müşteriler</button>
+<button onclick="sayfa('Araç Kirala')">🔑 Araç Kirala</button>
+<button onclick="sayfa('Araç İade')">↩ Araç İade</button>
+<button onclick="sayfa('Raporlar')">📊 Raporlar</button>
+</nav>
+<main><section id="icerik"></section></main>
+</div>
+
+<script>
+"use strict";
+
+let araclar=JSON.parse(localStorage.getItem("araclar")||"[]");
+let musteriler=JSON.parse(localStorage.getItem("musteriler")||"[]");
+let kiralamalar=JSON.parse(localStorage.getItem("kiralamalar")||"[]");
+
+function kaydet(){
+ localStorage.setItem("araclar",JSON.stringify(araclar));
+ localStorage.setItem("musteriler",JSON.stringify(musteriler));
+ localStorage.setItem("kiralamalar",JSON.stringify(kiralamalar));
+}
+
+function temiz(x){
+ return String(x??"").replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ })[c]);
+}
+
+function sayfa(ad){
+ const alan=document.getElementById("icerik");
+
+ if(ad==="Ana Sayfa"){
+ alan.innerHTML=`
+ <h1>Ana Sayfa</h1>
+ <div class="card">
+ <h2>Hoş Geldiniz!</h2>
+ <p>Toplam Araç: ${araclar.length}</p>
+ <p>Toplam Müşteri: ${musteriler.length}</p>
+ <p>Aktif Kiralama: ${kiralamalar.filter(k=>!k.iade).length}</p>
+ </div>`;
+ }
+
+ else if(ad==="Araçlar"){
+ alan.innerHTML=`
+ <h1>Araç Yönetimi</h1>
+ <div class="card">
+ <h2>Yeni Araç Ekle</h2>
+ <label>Marka</label><input id="marka" placeholder="Renault">
+ <label>Model</label><input id="model" placeholder="Clio">
+ <label>Plaka</label><input id="plaka" placeholder="45 ABC 123">
+ <label>Günlük Ücret</label><input id="ucret" type="number" min="1" placeholder="1500">
+ <button class="action" onclick="aracEkle()">Araç Kaydet</button>
+ </div>
+ <div class="card"><h2>Kayıtlı Araçlar</h2><div id="aracListesi"></div></div>`;
+ aracListele();
+ }
+
+ else if(ad==="Müşteriler"){
+ alan.innerHTML=`
+ <h1>Müşteri Yönetimi</h1>
+ <div class="card">
+ <h2>Yeni Müşteri Ekle</h2>
+ <label>Ad Soyad</label><input id="musteriAd" placeholder="Ad Soyad">
+ <label>Telefon</label><input id="telefon" placeholder="Telefon">
+ <label>Ehliyet Numarası</label><input id="ehliyet" placeholder="Ehliyet No">
+ <button class="action" onclick="musteriEkle()">Müşteri Kaydet</button>
+ </div>
+ <div class="card"><h2>Kayıtlı Müşteriler</h2><div id="musteriListesi"></div></div>`;
+ musteriListele();
+ }
+
+ else if(ad==="Araç Kirala"){
+ alan.innerHTML=`
+ <h1>Araç Kiralama</h1>
+ <div class="card">
+ <label>Müşteri</label><select id="kiralamaMusteri"></select>
+ <label>Araç</label><select id="kiralamaArac"></select>
+ <label>Başlangıç Tarihi</label><input type="date" id="baslangic">
+ <label>Bitiş Tarihi</label><input type="date" id="bitis">
+ <button class="action" onclick="kiralamaYap()">Kiralamayı Kaydet</button>
+ </div>
+ <div class="card"><h2>Aktif Kiralamalar</h2><div id="kiralamaListesi"></div></div>`;
+ secenekleriDoldur();
+ kiralamaListele();
+ }
+
+ else if(ad==="Araç İade"){
+ alan.innerHTML=`
+ <h1>Araç İade</h1>
+ <div class="card"><div id="iadeListesi"></div></div>`;
+ iadeListele();
+ }
+
+ else if(ad==="Raporlar"){
+ const toplam=kiralamalar.reduce((s,k)=>s+Number(k.toplam||0),0);
+ alan.innerHTML=`
+ <h1>Raporlar</h1>
+ <div class="card">
+ <h3>Toplam Araç: ${araclar.length}</h3>
+ <h3>Toplam Müşteri: ${musteriler.length}</h3>
+ <h3>Aktif Kiralama: ${kiralamalar.filter(k=>!k.iade).length}</h3>
+ <h3>Tamamlanan Kiralama: ${kiralamalar.filter(k=>k.iade).length}</h3>
+ <h3>Toplam Kiralama Tutarı: ${toplam.toLocaleString("tr-TR")} ₺</h3>
+ </div>`;
+ }
+}
+
+function aracEkle(){
+ const marka=document.getElementById("marka").value.trim();
+ const model=document.getElementById("model").value.trim();
+ const plaka=document.getElementById("plaka").value.trim();
+ const ucret=Number(document.getElementById("ucret").value);
+
+ if(!marka||!model||!plaka||ucret<=0){
+ alert("Lütfen bütün alanları doldurun.");
+ return;
+ }
+ if(araclar.some(a=>a.plaka.toLowerCase()===plaka.toLowerCase())){
+ alert("Bu plaka zaten kayıtlı.");
+ return;
+ }
+ araclar.push({marka,model,plaka,ucret});
+ kaydet();
+ alert("Araç başarıyla kaydedildi.");
+ sayfa("Araçlar");
+}
+
+function aracListele(){
+ const liste=document.getElementById("aracListesi");
+ if(!liste)return;
+ if(!araclar.length){liste.innerHTML="Henüz araç eklenmedi.";return;}
+ liste.innerHTML=`<table><tr><th>Marka</th><th>Model</th><th>Plaka</th><th>Ücret</th></tr>
+ ${araclar.map(a=>`<tr><td>${temiz(a.marka)}</td><td>${temiz(a.model)}</td><td>${temiz(a.plaka)}</td><td>${Number(a.ucret).toLocaleString("tr-TR")} ₺</td></tr>`).join("")}</table>`;
+}
+
+function musteriEkle(){
+ const ad=document.getElementById("musteriAd").value.trim();
+ const telefon=document.getElementById("telefon").value.trim();
+ const ehliyet=document.getElementById("ehliyet").value.trim();
+ if(!ad||!telefon||!ehliyet){alert("Bütün alanları doldurun.");return;}
+ musteriler.push({ad,telefon,ehliyet});
+ kaydet();
+ alert("Müşteri kaydedildi.");
+ sayfa("Müşteriler");
+}
+
+function musteriListele(){
+ const liste=document.getElementById("musteriListesi");
+ if(!liste)return;
+ if(!musteriler.length){liste.innerHTML="Henüz müşteri yok.";return;}
+ liste.innerHTML=`<table><tr><th>Ad Soyad</th><th>Telefon</th><th>Ehliyet</th></tr>
+ ${musteriler.map(m=>`<tr><td>${temiz(m.ad)}</td><td>${temiz(m.telefon)}</td><td>${temiz(m.ehliyet)}</td></tr>`).join("")}</table>`;
+}
+
+function secenekleriDoldur(){
+ const musteri=document.getElementById("kiralamaMusteri");
+ const arac=document.getElementById("kiralamaArac");
+
+ musteri.innerHTML=musteriler.map((m,i)=>`<option value="${i}">${temiz(m.ad)}</option>`).join("");
+ arac.innerHTML=araclar.map((a,i)=>`<option value="${i}">${temiz(a.marka)} ${temiz(a.model)} - ${temiz(a.plaka)}</option>`).join("");
+
+ if(!musteriler.length)musteri.innerHTML="<option value=''>Önce müşteri ekleyin</option>";
+ if(!araclar.length)arac.innerHTML="<option value=''>Önce araç ekleyin</option>";
+}
+
+function kiralamaYap(){
+ const musteriId=document.getElementById("kiralamaMusteri").value;
+ const aracId=document.getElementById("kiralamaArac").value;
+ const bas=document.getElementById("baslangic").value;
+ const bit=document.getElementById("bitis").value;
+
+ if(musteriId===""||aracId===""||!bas||!bit){
+ alert("Önce müşteri, araç ve tarihleri seçin.");
+ return;
+ }
+
+ const gun=(new Date(bit+"T00:00:00")-new Date(bas+"T00:00:00"))/86400000;
+ if(gun<=0){alert("Bitiş tarihi başlangıçtan sonra olmalı.");return;}
+
+ const dolu=kiralamalar.some(k=>
+ Number(k.aracId)===Number(aracId)&&!k.iade&&bas<=k.bitis&&bit>=k.baslangic
+ );
+ if(dolu){alert("Araç bu tarihlerde zaten kirada.");return;}
+
+ const toplam=gun*Number(araclar[Number(aracId)].ucret);
+ kiralamalar.push({
+ musteriId:Number(musteriId),aracId:Number(aracId),
+ baslangic:bas,bitis:bit,gun,toplam,iade:false
+ });
+ kaydet();
+ alert("Kiralama kaydedildi. Tutar: "+toplam.toLocaleString("tr-TR")+" ₺");
+ sayfa("Araç Kirala");
+}
+
+function kiralamaListele(){
+ const liste=document.getElementById("kiralamaListesi");
+ if(!liste)return;
+ const aktif=kiralamalar.filter(k=>!k.iade);
+ if(!aktif.length){liste.innerHTML="Aktif kiralama yok.";return;}
+ liste.innerHTML=aktif.map(k=>{
+ const m=musteriler[k.musteriId]||{};
+ const a=araclar[k.aracId]||{};
+ return `<p>${temiz(m.ad)} - ${temiz(a.plaka)} - ${k.gun} gün - ${Number(k.toplam).toLocaleString("tr-TR")} ₺</p>`;
+ }).join("");
+}
+
+function iadeListele(){
+ const liste=document.getElementById("iadeListesi");
+ if(!liste)return;
+ const aktif=kiralamalar.map((k,i)=>({k,i})).filter(x=>!x.k.iade);
+ if(!aktif.length){liste.innerHTML="İade bekleyen araç yok.";return;}
+ liste.innerHTML=aktif.map(x=>{
+ const m=musteriler[x.k.musteriId]||{};
+ const a=araclar[x.k.aracId]||{};
+ return `<div class="card"><p>${temiz(m.ad)} - ${temiz(a.plaka)} - ${temiz(x.k.bitis)}</p>
+ <button class="action" onclick="aracIade(${x.i})">İade Al</button></div>`;
+ }).join("");
+}
+
+function aracIade(i){
+ kiralamalar[i].iade=true;
+ kaydet();
+ alert("Araç iade edildi.");
+ sayfa("Araç İade");
+}
+
+sayfa("Ana Sayfa");
+</script>
+</body>
+</html>
