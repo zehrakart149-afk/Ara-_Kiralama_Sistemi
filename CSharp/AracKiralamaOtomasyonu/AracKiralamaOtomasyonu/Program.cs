@@ -1,81 +1,69 @@
 ﻿
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text.Json;
 
 class Arac
 {
     public int Id { get; set; }
-    public string Marka { get; set; }
-    public string Model { get; set; }
+    public string Marka { get; set; } = "";
+    public string Model { get; set; } = "";
     public int Yil { get; set; }
     public decimal GunlukUcret { get; set; }
-    public bool Musait { get; set; }
-
-    public Arac(int id, string marka, string model, int yil, decimal ucret)
-    {
-        Id = id;
-        Marka = marka;
-        Model = model;
-        Yil = yil;
-        GunlukUcret = ucret;
-        Musait = true;
-    }
+    public bool Musait { get; set; } = true;
 }
 
 class Musteri
 {
     public int Id { get; set; }
-    public string AdSoyad { get; set; }
-    public string Telefon { get; set; }
-
-    public Musteri(int id, string adSoyad, string telefon)
-    {
-        Id = id;
-        AdSoyad = adSoyad;
-        Telefon = telefon;
-    }
+    public string AdSoyad { get; set; } = "";
+    public string Telefon { get; set; } = "";
 }
 
 class Kiralama
 {
     public int Id { get; set; }
-    public Arac Arac { get; set; }
-    public Musteri Musteri { get; set; }
-    public int Gun { get; set; }
-    public decimal ToplamTutar { get; set; }
-    public bool IadeEdildi { get; set; }
+    public int AracId { get; set; }
+    public int MusteriId { get; set; }
+    public DateTime Baslangic { get; set; }
+    public DateTime Bitis { get; set; }
+    public decimal ToplamUcret { get; set; }
+    public bool Aktif { get; set; } = true;
+}
 
-    public Kiralama(int id, Arac arac, Musteri musteri, int gun)
-    {
-        Id = id;
-        Arac = arac;
-        Musteri = musteri;
-        Gun = gun;
-        ToplamTutar = arac.GunlukUcret * gun;
-        IadeEdildi = false;
-    }
+class Veriler
+{
+    public List<Arac> Araclar { get; set; } = new();
+    public List<Musteri> Musteriler { get; set; } = new();
+    public List<Kiralama> Kiralamalar { get; set; } = new();
 }
 
 class Program
 {
-    static List<Arac> araclar = new List<Arac>();
-    static List<Musteri> musteriler = new List<Musteri>();
-    static List<Kiralama> kiralamalar = new List<Kiralama>();
+    static List<Arac> araclar = new();
+    static List<Musteri> musteriler = new();
+    static List<Kiralama> kiralamalar = new();
 
     static int aracNo = 1;
     static int musteriNo = 1;
     static int kiralamaNo = 1;
 
+    static string dosyaYolu = "arac_kiralama_verileri.json";
+
     static void Main()
     {
-        OrnekVeriler();
+        Yukle();
+
+        if (araclar.Count == 0 && musteriler.Count == 0)
+            OrnekVeriler();
 
         while (true)
         {
             Console.Clear();
             Console.WriteLine("================================");
-            Console.WriteLine("   ARAC KIRALAMA OTOMASYONU");
+            Console.WriteLine("     ARAC KIRALAMA OTOMASYONU");
             Console.WriteLine("================================");
             Console.WriteLine("1 - Arac Ekle");
             Console.WriteLine("2 - Araclari Listele");
@@ -89,7 +77,7 @@ class Program
             Console.WriteLine("================================");
             Console.Write("Seciminiz: ");
 
-            string secim = Console.ReadLine();
+            string secim = Console.ReadLine() ?? "";
 
             switch (secim)
             {
@@ -101,7 +89,10 @@ class Program
                 case "6": AracIadeEt(); break;
                 case "7": RaporGoster(); break;
                 case "8": AracAra(); break;
-                case "0": return;
+                case "0":
+                    Kaydet();
+                    Console.WriteLine("Veriler kaydedildi. Program kapatiliyor.");
+                    return;
                 default:
                     Console.WriteLine("Gecersiz secim!");
                     Bekle();
@@ -112,12 +103,51 @@ class Program
 
     static void OrnekVeriler()
     {
-        araclar.Add(new Arac(aracNo++, "Toyota", "Corolla", 2022, 1500));
-        araclar.Add(new Arac(aracNo++, "Renault", "Clio", 2021, 1200));
-        araclar.Add(new Arac(aracNo++, "Fiat", "Egea", 2023, 1300));
+        araclar.Add(new Arac
+        {
+            Id = aracNo++,
+            Marka = "Toyota",
+            Model = "Corolla",
+            Yil = 2022,
+            GunlukUcret = 1500,
+            Musait = true
+        });
 
-        musteriler.Add(new Musteri(musteriNo++, "Ahmet Yilmaz", "05551112233"));
-        musteriler.Add(new Musteri(musteriNo++, "Ayse Demir", "05554445566"));
+        araclar.Add(new Arac
+        {
+            Id = aracNo++,
+            Marka = "Renault",
+            Model = "Clio",
+            Yil = 2021,
+            GunlukUcret = 1200,
+            Musait = true
+        });
+
+        araclar.Add(new Arac
+        {
+            Id = aracNo++,
+            Marka = "Fiat",
+            Model = "Egea",
+            Yil = 2023,
+            GunlukUcret = 1300,
+            Musait = true
+        });
+
+        musteriler.Add(new Musteri
+        {
+            Id = musteriNo++,
+            AdSoyad = "Ahmet Yilmaz",
+            Telefon = "05551111111"
+        });
+
+        musteriler.Add(new Musteri
+        {
+            Id = musteriNo++,
+            AdSoyad = "Ayse Demir",
+            Telefon = "05552222222"
+        });
+
+        Kaydet();
     }
 
     static void AracEkle()
@@ -126,16 +156,38 @@ class Program
         Console.WriteLine("--- ARAC EKLE ---");
 
         Console.Write("Marka: ");
-        string marka = Console.ReadLine();
+        string marka = Console.ReadLine() ?? "";
 
         Console.Write("Model: ");
-        string model = Console.ReadLine();
+        string model = Console.ReadLine() ?? "";
 
-        int yil = SayiAl("Model yili: ");
-        decimal ucret = UcretAl("Gunluk kiralama ucreti: ");
+        Console.Write("Yil: ");
+        int yil = SayiAl();
 
-        araclar.Add(new Arac(aracNo++, marka, model, yil, ucret));
+        Console.Write("Gunluk ucret: ");
+        decimal ucret = UcretAl();
 
+        if (string.IsNullOrWhiteSpace(marka) ||
+            string.IsNullOrWhiteSpace(model) ||
+            yil < 1900 || yil > DateTime.Now.Year + 1 ||
+            ucret <= 0)
+        {
+            Console.WriteLine("Gecersiz bilgi girdiniz.");
+            Bekle();
+            return;
+        }
+
+        araclar.Add(new Arac
+        {
+            Id = aracNo++,
+            Marka = marka,
+            Model = model,
+            Yil = yil,
+            GunlukUcret = ucret,
+            Musait = true
+        });
+
+        Kaydet();
         Console.WriteLine("Arac basariyla eklendi.");
         Bekle();
     }
@@ -145,11 +197,16 @@ class Program
         Console.Clear();
         Console.WriteLine("--- ARAC LISTESI ---");
 
+        if (araclar.Count == 0)
+        {
+            Console.WriteLine("Kayitli arac yok.");
+        }
+
         foreach (Arac arac in araclar)
         {
             Console.WriteLine(
                 $"ID: {arac.Id} | {arac.Marka} {arac.Model} | " +
-                $"Yil: {arac.Yil} | Ucret: {arac.GunlukUcret} TL | " +
+                $"Yil: {arac.Yil} | Gunluk: {arac.GunlukUcret} TL | " +
                 $"Durum: {(arac.Musait ? "Musait" : "Kirada")}");
         }
 
@@ -162,13 +219,27 @@ class Program
         Console.WriteLine("--- MUSTERI EKLE ---");
 
         Console.Write("Ad Soyad: ");
-        string ad = Console.ReadLine();
+        string ad = Console.ReadLine() ?? "";
 
         Console.Write("Telefon: ");
-        string telefon = Console.ReadLine();
+        string telefon = Console.ReadLine() ?? "";
 
-        musteriler.Add(new Musteri(musteriNo++, ad, telefon));
+        if (string.IsNullOrWhiteSpace(ad) ||
+            string.IsNullOrWhiteSpace(telefon))
+        {
+            Console.WriteLine("Bilgiler bos birakilamaz.");
+            Bekle();
+            return;
+        }
 
+        musteriler.Add(new Musteri
+        {
+            Id = musteriNo++,
+            AdSoyad = ad,
+            Telefon = telefon
+        });
+
+        Kaydet();
         Console.WriteLine("Musteri basariyla eklendi.");
         Bekle();
     }
@@ -178,10 +249,16 @@ class Program
         Console.Clear();
         Console.WriteLine("--- MUSTERI LISTESI ---");
 
+        if (musteriler.Count == 0)
+        {
+            Console.WriteLine("Kayitli musteri yok.");
+        }
+
         foreach (Musteri musteri in musteriler)
         {
             Console.WriteLine(
-                $"ID: {musteri.Id} | {musteri.AdSoyad} | Telefon: {musteri.Telefon}");
+                $"ID: {musteri.Id} | {musteri.AdSoyad} | " +
+                $"Telefon: {musteri.Telefon}");
         }
 
         Bekle();
@@ -192,54 +269,98 @@ class Program
         Console.Clear();
         Console.WriteLine("--- ARAC KIRALA ---");
 
-        AraclariListelemeden();
+        List<Arac> musaitAraclar = araclar
+            .Where(a => a.Musait)
+            .ToList();
 
-        int aracId = SayiAl("Kiralanacak arac ID: ");
-        Arac arac = araclar.Find(a => a.Id == aracId && a.Musait);
+        if (musaitAraclar.Count == 0)
+        {
+            Console.WriteLine("Musait arac bulunmuyor.");
+            Bekle();
+            return;
+        }
 
-        if (arac == null)
+        foreach (Arac arac in musaitAraclar)
+        {
+            Console.WriteLine(
+                $"{arac.Id} - {arac.Marka} {arac.Model} - " +
+                $"{arac.GunlukUcret} TL/gun");
+        }
+
+        Console.Write("Kiralanacak arac ID: ");
+        int aracId = SayiAl();
+
+        Arac? secilenArac = araclar.FirstOrDefault(
+            a => a.Id == aracId && a.Musait);
+
+        if (secilenArac == null)
         {
             Console.WriteLine("Arac bulunamadi veya musait degil.");
             Bekle();
             return;
         }
 
-        int musteriId = SayiAl("Musteri ID: ");
-        Musteri musteri = musteriler.Find(m => m.Id == musteriId);
+        if (musteriler.Count == 0)
+        {
+            Console.WriteLine("Once musteri eklemelisiniz.");
+            Bekle();
+            return;
+        }
 
-        if (musteri == null)
+        Console.WriteLine("--- MUSTERILER ---");
+
+        foreach (Musteri musteri in musteriler)
+        {
+            Console.WriteLine($"{musteri.Id} - {musteri.AdSoyad}");
+        }
+
+        Console.Write("Musteri ID: ");
+        int musteriId = SayiAl();
+
+        Musteri? secilenMusteri = musteriler.FirstOrDefault(
+            m => m.Id == musteriId);
+
+        if (secilenMusteri == null)
         {
             Console.WriteLine("Musteri bulunamadi.");
             Bekle();
             return;
         }
 
-        int gun = SayiAl("Kac gun kiralanacak: ");
+        Console.Write("Kac gun kiralanacak: ");
+        int gun = SayiAl();
 
         if (gun <= 0)
         {
-            Console.WriteLine("Gun sayisi sifirdan buyuk olmalidir.");
+            Console.WriteLine("Gun sayisi 1 veya daha fazla olmalidir.");
             Bekle();
             return;
         }
 
-        Kiralama yeni = new Kiralama(kiralamaNo++, arac, musteri, gun);
-        kiralamalar.Add(yeni);
-        arac.Musait = false;
+        DateTime baslangic = DateTime.Today;
+        DateTime bitis = baslangic.AddDays(gun);
 
-        Console.WriteLine($"Kiralama tamamlandi. Toplam: {yeni.ToplamTutar} TL");
-        Bekle();
-    }
+        decimal toplam = secilenArac.GunlukUcret * gun;
 
-    static void AraclariListelemeden()
-    {
-        Console.WriteLine("Musait araclar:");
-
-        foreach (Arac arac in araclar.Where(a => a.Musait))
+        kiralamalar.Add(new Kiralama
         {
-            Console.WriteLine(
-                $"ID: {arac.Id} | {arac.Marka} {arac.Model} | {arac.GunlukUcret} TL");
-        }
+            Id = kiralamaNo++,
+            AracId = aracId,
+            MusteriId = musteriId,
+            Baslangic = baslangic,
+            Bitis = bitis,
+            ToplamUcret = toplam,
+            Aktif = true
+        });
+
+        secilenArac.Musait = false;
+
+        Kaydet();
+
+        Console.WriteLine("Arac basariyla kiralandi.");
+        Console.WriteLine($"Toplam ucret: {toplam} TL");
+        Console.WriteLine($"Teslim tarihi: {bitis:dd.MM.yyyy}");
+        Bekle();
     }
 
     static void AracIadeEt()
@@ -247,36 +368,56 @@ class Program
         Console.Clear();
         Console.WriteLine("--- ARAC IADE ---");
 
-        var aktif = kiralamalar.Where(k => !k.IadeEdildi).ToList();
+        List<Kiralama> aktifler = kiralamalar
+            .Where(k => k.Aktif)
+            .ToList();
 
-        if (aktif.Count == 0)
+        if (aktifler.Count == 0)
         {
-            Console.WriteLine("Iade bekleyen arac bulunmuyor.");
+            Console.WriteLine("Aktif kiralama bulunmuyor.");
             Bekle();
             return;
         }
 
-        foreach (Kiralama k in aktif)
+        foreach (Kiralama kiralama in aktifler)
         {
+            Arac? arac = araclar.FirstOrDefault(
+                a => a.Id == kiralama.AracId);
+
+            Musteri? musteri = musteriler.FirstOrDefault(
+                m => m.Id == kiralama.MusteriId);
+
             Console.WriteLine(
-                $"Kiralama ID: {k.Id} | Arac: {k.Arac.Marka} {k.Arac.Model} | " +
-                $"Musteri: {k.Musteri.AdSoyad}");
+                $"Kiralama ID: {kiralama.Id} | " +
+                $"Arac: {arac?.Marka} {arac?.Model} | " +
+                $"Musteri: {musteri?.AdSoyad}");
         }
 
-        int id = SayiAl("Iade edilecek kiralama ID: ");
-        Kiralama kiralama = kiralamalar.Find(k => k.Id == id && !k.IadeEdildi);
+        Console.Write("Iade edilecek kiralama ID: ");
+        int id = SayiAl();
 
-        if (kiralama == null)
+        Kiralama? secilen = kiralamalar.FirstOrDefault(
+            k => k.Id == id && k.Aktif);
+
+        if (secilen == null)
         {
             Console.WriteLine("Aktif kiralama bulunamadi.");
             Bekle();
             return;
         }
 
-        kiralama.IadeEdildi = true;
-        kiralama.Arac.Musait = true;
+        secilen.Aktif = false;
 
-        Console.WriteLine("Arac basariyla iade edildi.");
+        Arac? iadeAraci = araclar.FirstOrDefault(
+            a => a.Id == secilen.AracId);
+
+        if (iadeAraci != null)
+        {
+            iadeAraci.Musait = true;
+        }
+
+        Kaydet();
+        Console.WriteLine("Arac iadesi tamamlandi.");
         Bekle();
     }
 
@@ -290,10 +431,8 @@ class Program
         Console.WriteLine($"Kiradaki arac: {araclar.Count(a => !a.Musait)}");
         Console.WriteLine($"Toplam musteri: {musteriler.Count}");
         Console.WriteLine($"Toplam kiralama: {kiralamalar.Count}");
-
-        decimal gelir = kiralamalar.Sum(k => k.ToplamTutar);
-
-        Console.WriteLine($"Toplam kiralama tutari: {gelir} TL");
+        Console.WriteLine(
+            $"Toplam kiralama geliri: {kiralamalar.Sum(k => k.ToplamUcret)} TL");
 
         Bekle();
     }
@@ -303,58 +442,106 @@ class Program
         Console.Clear();
         Console.WriteLine("--- ARAC ARA ---");
 
-        Console.Write("Marka veya model giriniz: ");
-        string aranan = Console.ReadLine();
+        Console.Write("Aranacak marka veya model: ");
+        string aranan = Console.ReadLine() ?? "";
 
-        var sonuc = araclar.Where(a =>
-            a.Marka.Contains(aranan, StringComparison.OrdinalIgnoreCase) ||
-            a.Model.Contains(aranan, StringComparison.OrdinalIgnoreCase)).ToList();
+        List<Arac> sonuc = araclar
+            .Where(a =>
+                a.Marka.Contains(aranan, StringComparison.OrdinalIgnoreCase) ||
+                a.Model.Contains(aranan, StringComparison.OrdinalIgnoreCase))
+            .ToList();
 
         if (sonuc.Count == 0)
         {
             Console.WriteLine("Arac bulunamadi.");
         }
-        else
+
+        foreach (Arac arac in sonuc)
         {
-            foreach (Arac arac in sonuc)
-            {
-                Console.WriteLine(
-                    $"{arac.Id} - {arac.Marka} {arac.Model} - " +
-                    $"{arac.GunlukUcret} TL - " +
-                    $"{(arac.Musait ? "Musait" : "Kirada")}");
-            }
+            Console.WriteLine(
+                $"{arac.Id} - {arac.Marka} {arac.Model} - " +
+                $"{arac.GunlukUcret} TL - " +
+                $"{(arac.Musait ? "Musait" : "Kirada")}");
         }
 
         Bekle();
     }
 
-    static int SayiAl(string mesaj)
+    static int SayiAl()
     {
-        int sayi;
-
         while (true)
         {
-            Console.Write(mesaj);
-
-            if (int.TryParse(Console.ReadLine(), out sayi))
+            if (int.TryParse(Console.ReadLine(), out int sayi))
                 return sayi;
 
-            Console.WriteLine("Lutfen gecerli bir sayi giriniz.");
+            Console.Write("Gecerli bir tam sayi girin: ");
         }
     }
 
-    static decimal UcretAl(string mesaj)
+    static decimal UcretAl()
     {
-        decimal ucret;
-
         while (true)
         {
-            Console.Write(mesaj);
+            string giris = (Console.ReadLine() ?? "").Replace(',', '.');
 
-            if (decimal.TryParse(Console.ReadLine(), out ucret) && ucret > 0)
+            if (decimal.TryParse(
+                giris,
+                System.Globalization.NumberStyles.Number,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out decimal ucret))
+            {
                 return ucret;
+            }
 
-            Console.WriteLine("Lutfen gecerli bir ucret giriniz.");
+            Console.Write("Gecerli bir ucret girin: ");
+        }
+    }
+
+    static void Kaydet()
+    {
+        Veriler veri = new Veriler
+        {
+            Araclar = araclar,
+            Musteriler = musteriler,
+            Kiralamalar = kiralamalar
+        };
+
+        string json = JsonSerializer.Serialize(
+            veri,
+            new JsonSerializerOptions { WriteIndented = true });
+
+        File.WriteAllText(dosyaYolu, json);
+    }
+
+    static void Yukle()
+    {
+        if (!File.Exists(dosyaYolu))
+            return;
+
+        try
+        {
+            string json = File.ReadAllText(dosyaYolu);
+            Veriler? veri = JsonSerializer.Deserialize<Veriler>(json);
+
+            if (veri != null)
+            {
+                araclar = veri.Araclar ?? new List<Arac>();
+                musteriler = veri.Musteriler ?? new List<Musteri>();
+                kiralamalar = veri.Kiralamalar ?? new List<Kiralama>();
+
+                aracNo = araclar.Count > 0
+                    ? araclar.Max(a => a.Id) + 1 : 1;
+
+                musteriNo = musteriler.Count > 0
+                    ? musteriler.Max(m => m.Id) + 1 : 1;
+
+                kiralamaNo = kiralamalar.Count > 0
+                    ? kiralamalar.Max(k => k.Id) + 1 : 1;
+            }
+        }
+        catch
+        {
+            Console.WriteLine("Kayit dosyasi okunamadi.");
         }
     }
 
@@ -365,4 +552,3 @@ class Program
         Console.ReadKey();
     }
 }
-
