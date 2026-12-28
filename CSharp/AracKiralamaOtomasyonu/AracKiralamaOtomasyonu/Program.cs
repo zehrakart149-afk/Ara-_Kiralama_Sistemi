@@ -232,6 +232,13 @@ class Program
             return;
         }
 
+        if (telefon.Length != 11 || !telefon.All(char.IsDigit))
+        {
+            Console.WriteLine("Telefon numarasi 11 haneli olmalidir.");
+            Bekle();
+            return;
+        }
+
         musteriler.Add(new Musteri
         {
             Id = musteriNo++,
@@ -552,3 +559,4 @@ class Program
         Console.ReadKey();
     }
 }
+//test yaz
