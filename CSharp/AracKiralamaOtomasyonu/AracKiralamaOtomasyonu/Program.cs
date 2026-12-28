@@ -442,38 +442,14 @@ class Program
         Console.Clear();
         Console.WriteLine("--- ARAC ARA ---");
 
-        Console.WriteLine("1 - Marka veya modele göre ara");
-        Console.WriteLine("2 - Yıla göre ara");
-        Console.Write("Seciminiz: ");
+        Console.Write("Aranacak marka veya model: ");
+        string aranan = Console.ReadLine() ?? "";
 
-        string secim = Console.ReadLine() ?? "";
-
-        List<Arac> sonuc = new List<Arac>();
-
-        if (secim == "1")
-        {
-            Console.Write("Aranacak marka veya model: ");
-            string aranan = Console.ReadLine() ?? "";
-
-            sonuc = araclar
-                .Where(a =>
-                    a.Marka.Contains(aranan, StringComparison.OrdinalIgnoreCase) ||
-                    a.Model.Contains(aranan, StringComparison.OrdinalIgnoreCase))
-                .ToList();
-        }
-        else if (secim == "2")
-        {
-            Console.Write("Arac yili: ");
-            int yil = SayiAl();
-
-            sonuc = araclar.Where(a => a.Yil == yil).ToList();
-        }
-        else
-        {
-            Console.WriteLine("Gecersiz secim!");
-            Bekle();
-            return;
-        }
+        List<Arac> sonuc = araclar
+            .Where(a =>
+                a.Marka.Contains(aranan, StringComparison.OrdinalIgnoreCase) ||
+                a.Model.Contains(aranan, StringComparison.OrdinalIgnoreCase))
+            .ToList();
 
         if (sonuc.Count == 0)
         {
